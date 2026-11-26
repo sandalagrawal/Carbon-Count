@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carbon Count</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Carbon Count</h1>
+        <p class="sub">Carbon data from your bills. Your bills never leave this device.</p>
+        <p id="device-status" class="status">Checking on-device AI…</p>
+      </header>
+
+      <section class="card">
+        <h2>1. Add your bills</h2>
+        <label class="drop">
+          <input id="files" type="file" accept="application/pdf" multiple />
+          <span>Electricity bills and fuel invoices (PDF). Select several at once.</span>
+        </label>
+        <table id="bills-table" hidden>
+          <thead>
+            <tr><th>Bill</th><th>Type</th><th>Month</th><th>Fuel / energy lines</th><th>Check</th><th>Status</th></tr>
+          </thead>
+          <tbody id="bills"></tbody>
+        </table>
+        <button id="read" disabled>Read bills on this device</button>
+      </section>
+
+      <section id="summary" class="card" hidden>
+        <h2>2. Your carbon footprint</h2>
+        <div class="totals">
+          <div><span id="t-s1">0</span><small>Scope 1 · fuel burned (t CO₂)</small></div>
+          <div><span id="t-s2">0</span><small>Scope 2 · electricity (t CO₂)</small></div>
+          <div><span id="t-all">0</span><small>Total (t CO₂)</small></div>
+        </div>
+        <h3>By month</h3>
+        <table>
+          <thead><tr><th>Month</th><th>Scope 1 (t)</th><th>Scope 2 (t)</th><th>Total (t)</th></tr></thead>
+          <tbody id="months"></tbody>
+        </table>
+        <h3>Emission lines</h3>
+        <table>
+          <thead><tr><th>Bill</th><th>Fuel / energy</th><th>Quantity</th><th>Scope</th><th>kg CO₂</th><th>Check</th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+        <ul id="issues" class="note"></ul>
+        <p class="note">Factors: grid electricity from CEA CO₂ Baseline Database v20 (FY2023-24); fuels from IPCC 2006 defaults (CO₂ only). Emissions are calculated by code, not AI.</p>
+      </section>
+      <section id="allocation" class="card" hidden>
+        <h2>3. Your buyer's share</h2>
+        <p id="a-period" class="note"></p>
+        <div class="form">
+          <label>Total production in this period<input id="prod-qty" type="number" min="0" step="any" placeholder="e.g. 400" /></label>
+          <label>Unit<input id="prod-unit" type="text" value="tonne" /></label>
+          <label>Buyer name<input id="buyer-name" type="text" placeholder="e.g. Apex Motors Ltd" /></label>
+          <label>Quantity supplied to this buyer<input id="buyer-qty" type="number" min="0" step="any" placeholder="e.g. 100" /></label>
+        </div>
+        <div class="totals">
+          <div><span id="a-intensity">–</span><small id="a-intensity-label">kg CO₂ per unit produced</small></div>
+          <div><span id="a-share">–</span><small>Buyer's share of your output</small></div>
+          <div><span id="a-buyer">–</span><small id="a-buyer-label">t CO₂ allocated to this buyer</small></div>
+        </div>
+        <p id="a-warning" class="note"></p>
+        <p class="note">Allocation by physical output: your total Scope 1 + 2 emissions ÷ total production, × quantity supplied to the buyer.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- <!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carbon Count</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Carbon Count</h1>
+        <p class="sub">Carbon data from your bills. Your bills never leave this device.</p>
+        <p id="device-status" class="status">Checking on-device AI…</p>
+      </header>
+
+      <section class="card">
+        <h2>1. Upload a bill</h2>
+        <label class="drop">
+          <input id="file" type="file" accept="application/pdf" />
+          <span>Choose an electricity bill or fuel invoice (PDF)</span>
+        </label>
+        <details id="text-box" hidden>
+          <summary>Text read from the PDF (on your device)</summary>
+          <pre id="pdf-text"></pre>
+        </details>
+        <button id="extract" disabled>Read bill on this device</button>
+      </section>
+
+      <section id="results" class="card" hidden>
+        <h2>2. What we found</h2>
+        <p id="meta"></p>
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Quantity</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th><th>Fuel / energy</th><th>Check</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="note">Rows marked ⚠️ failed quantity × rate = amount. Please confirm them against your bill.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html> -->

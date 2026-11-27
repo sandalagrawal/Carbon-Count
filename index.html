@@ -31,6 +31,11 @@
 
       <section id="summary" class="card" hidden>
         <h2>2. Your carbon footprint</h2>
+        <div id="pending" class="pending" hidden>
+          <h3>⏳ Needs your confirmation</h3>
+          <p class="note">These lines are not counted until you confirm them.</p>
+          <div id="pending-list"></div>
+        </div>
         <div class="totals">
           <div><span id="t-s1">0</span><small>Scope 1 · fuel burned (t CO₂)</small></div>
           <div><span id="t-s2">0</span><small>Scope 2 · electricity (t CO₂)</small></div>
@@ -49,6 +54,7 @@
         <ul id="issues" class="note"></ul>
         <p class="note">Factors: grid electricity from CEA CO₂ Baseline Database v20 (FY2023-24); fuels from IPCC 2006 defaults (CO₂ only). Emissions are calculated by code, not AI.</p>
       </section>
+
       <section id="allocation" class="card" hidden>
         <h2>3. Your buyer's share</h2>
         <p id="a-period" class="note"></p>
@@ -66,73 +72,30 @@
         <p id="a-warning" class="note"></p>
         <p class="note">Allocation by physical output: your total Scope 1 + 2 emissions ÷ total production, × quantity supplied to the buyer.</p>
       </section>
+
+      <section id="report" class="card" hidden>
+        <h2>4. Buyer report</h2>
+        <p class="note">Gemini in the cloud writes the report from your totals only. Code then checks every figure and every open issue before you send it. Your bills, prices and names never leave this device.</p>
+        <details>
+          <summary>Exactly what will be sent to the cloud</summary>
+          <pre id="r-payload"></pre>
+        </details>
+        <button id="write">☁️ Write buyer report</button>
+        <div id="r-out" class="report" hidden>
+          <p id="r-meta" class="status"></p>
+          <p id="r-check" class="check"></p>
+          <div id="r-text"></div>
+        </div>
+      </section>
+
+      <section id="ideas" class="card" hidden>
+        <h2>5. Ideas to cut your footprint</h2>
+        <p class="note">Private to you. Not included in the buyer report.</p>
+        <button id="ideas-btn">☁️ Suggest ways to cut emissions</button>
+        <p id="ideas-meta" class="status"></p>
+        <div id="ideas-text" class="report"></div>
+      </section>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Carbon Count</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
-    <main>
-      <header>
-        <h1>Carbon Count</h1>
-        <p class="sub">Carbon data from your bills. Your bills never leave this device.</p>
-        <p id="device-status" class="status">Checking on-device AI…</p>
-      </header>
-
-      <section class="card">
-        <h2>1. Upload a bill</h2>
-        <label class="drop">
-          <input id="file" type="file" accept="application/pdf" />
-          <span>Choose an electricity bill or fuel invoice (PDF)</span>
-        </label>
-        <details id="text-box" hidden>
-          <summary>Text read from the PDF (on your device)</summary>
-          <pre id="pdf-text"></pre>
-        </details>
-        <button id="extract" disabled>Read bill on this device</button>
-      </section>
-
-      <section id="results" class="card" hidden>
-        <h2>2. What we found</h2>
-        <p id="meta"></p>
-        <table>
-          <thead>
-            <tr><th>Item</th><th>Quantity</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th><th>Fuel / energy</th><th>Check</th></tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <p class="note">Rows marked ⚠️ failed quantity × rate = amount. Please confirm them against your bill.</p>
-      </section>
-    </main>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html> -->

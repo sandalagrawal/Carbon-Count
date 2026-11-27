@@ -94,10 +94,14 @@ export async function extractBill(models, text, onProgress) {
   if (type === 'electricity_bill') {
     // Code check: (current - previous) x multiplier must equal the billed kWh.
     const { previous_reading: p, current_reading: c, multiplier: m, units_kwh: u } = data;
-    const check = p > 0 && c > p ? (Math.abs((c - p) * (m || 1) - u) <= 1 ? 'ok' : 'flag') : 'na';
+    const fromMeter = p > 0 && c > p ? (c - p) * (m || 1) : null;
+    const check = fromMeter == null ? 'na' : Math.abs(fromMeter - u) <= 1 ? 'ok' : 'flag';
+    const suggestion = check === 'flag'
+      ? { quantity: fromMeter, why: `meter readings (${c} − ${p}) × ${m || 1}` }
+      : null;
     return {
-      type, data, source, ms,
-      items: [{ name: 'Grid electricity', quantity: u, unit: 'kWh', rate: 0, amount: 0, is_fuel_or_energy: true, check }],
+      type, date, source, ms,
+      items: [{ name: 'Grid electricity', quantity: u, unit: 'kWh', rate: 0, amount: 0, is_fuel_or_energy: true, check, suggestion }],
     };
   }
   return {  type, date, source, ms, items: data.line_items };

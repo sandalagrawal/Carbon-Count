@@ -32,7 +32,29 @@ h3 { margin: 20px 0 8px; font-size: 15px; }
 .totals span { display: block; font-size: 26px; font-weight: 700; color: var(--accent); }
 .totals small { color: var(--muted); font-size: 12px; }
 @media (max-width: 600px) { .totals { grid-template-columns: 1fr; } table { font-size: 12px; } }
+
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 16px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .form input { font: inherit; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 @media (max-width: 600px) { .form { grid-template-columns: 1fr; } }
+
+
+/* Confirmations */
+.pending { background: var(--flag); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.pending h3 { margin-top: 0; }
+.pending-item { border-top: 1px solid #f0dfa8; padding: 10px 0; }
+.pending-item p { margin: 0 0 6px; }
+.pending-item button { margin: 4px 8px 0 0; }
+button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+/* Report */
+.report { margin-top: 16px; line-height: 1.6; font-size: 15px; }
+.report .headline { font-size: 18px; font-weight: 700; color: var(--accent); margin: 0 0 8px; }
+.report ul { padding-left: 20px; }
+#report .status { margin: 0 0 8px; }
+
+/* Report verification */
+.check { padding: 8px 12px; border-radius: 8px; font-size: 14px; margin: 0 0 12px; }
+.check:empty { display: none; }
+.check.ok { background: #e6f4ec; color: var(--accent); }
+.check.bad { background: #fde8e8; color: #a12a2a; }

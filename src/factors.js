@@ -1,15 +1,15 @@
 // Emission factors (kg CO2 per base unit). Emissions are computed by code, never by the model.
-// Grid electricity: CEA CO2 Baseline Database v20 (Dec 2024), FY2023-24 weighted average 0.727 tCO2/MWh.
+// Grid electricity: CEA CO2 Baseline Database v21.0 (Nov 2025), FY2024-25 weighted average 0.710 tCO2/MWh.
 //   Update GRID_KG_PER_KWH when you adopt a newer CEA version.
 // Fuels: IPCC 2006 Guidelines, Vol. 2 Ch. 1, default CO2 emission factor (Table 1.4) x default NCV (Table 1.2).
 //   CO2 only (CH4/N2O excluded). Litre conversions use typical densities (assumption, stated per fuel).
-export const GRID_KG_PER_KWH = 0.727;
+export const GRID_KG_PER_KWH = 0.710;
 
 const ipcc = (kgPerTJ, tjPerGg) => (kgPerTJ * tjPerGg) / 1e6; // kg CO2 per kg of fuel
 
 export const FACTORS = [
   { key: 'electricity', label: 'Grid electricity', scope: 2, match: /electric|grid|\bkwh\b/i,
-    base: 'kWh', kgPerBase: GRID_KG_PER_KWH, source: 'CEA CO2 Baseline Database v20, FY2023-24' },
+    base: 'kWh', kgPerBase: GRID_KG_PER_KWH, source: 'CEA CO2 Baseline Database v21.0, FY2024-25' },
   { key: 'furnace_oil', label: 'Furnace oil', scope: 1, match: /furnace oil|\bfo\b|residual fuel/i,
     base: 'L', kgPerBase: ipcc(77400, 40.4) * 0.96, source: 'IPCC 2006 residual fuel oil; density 0.96 kg/L' },
   { key: 'diesel', label: 'Diesel', scope: 1, match: /diesel|\bhsd\b|high speed/i,

@@ -481,6 +481,34 @@ $('write').addEventListener('click', async () => {
   }
 });
 
+// Copy the report as plain text, or save it as a PDF (the browser's print dialog, report only).
+function reportAsText() {
+  const parts = [...$('r-text').children].map((n) =>
+    n.tagName === 'UL' ? [...n.children].map((li) => `- ${li.textContent}`).join('\n') : n.textContent
+  );
+  return [
+    ...parts,
+    '',
+    $('r-check').textContent,
+    `Prepared with Carbon Count on ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+  ].join('\n\n').replace(/\n{3,}/g, '\n\n');
+}
+
+$('copy-report').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(reportAsText());
+    $('copy-done').textContent = '✓ Copied. Paste it into an email to your buyer.';
+  } catch {
+    $('copy-done').textContent = 'Could not copy automatically. Select the text and copy it.';
+  }
+});
+
+$('pdf-report').addEventListener('click', () => {
+  document.body.classList.add('printing-report');
+  window.print(); // choose "Save as PDF" in the print dialog
+  document.body.classList.remove('printing-report');
+});
+
 // ---------- 5. Ideas to cut emissions (private to the supplier, never in the buyer report) ----------
 $('ideas-btn').addEventListener('click', async () => {
   const payload = buildCloudPayload();

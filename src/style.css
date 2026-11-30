@@ -188,3 +188,19 @@ button.secondary { box-shadow: none; }
 
 .lead + .lead { margin-top: -12px; }
 .scope-note { color: var(--muted); font-size: 14px; margin: -12px 0 24px; max-width: 680px; }
+
+/* Save the buyer report as a PDF: print only the report */
+@media print {
+  body.printing-report { background: #fff; }
+  body.printing-report .topbar,
+  body.printing-report .hero,
+  body.printing-report .footer,
+  body.printing-report .card:not(#report),
+  body.printing-report #report .card-head .chip,
+  body.printing-report #report .hint,
+  body.printing-report #report details,
+  body.printing-report #write,
+  body.printing-report .no-print { display: none !important; }
+  body.printing-report #report { border: 0; box-shadow: none; padding: 0; margin: 0; }
+  body.printing-report .step { display: none; }
+}

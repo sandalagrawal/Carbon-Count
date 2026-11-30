@@ -3,7 +3,8 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ai } from './firebase.js';
 import { pdfToText } from './pdfText.js';
 import { cleanText, checkLine } from './clean.js';
-import { makeModels, extractBill } from './extract.js';
+import { makeModels, makeCloudReaders, extractBill, extractBillInCloud } from './extract.js';
+import { redactBill } from './redact.js';
 import { emissionsFor } from './factors.js';
 import { monthKey } from './dates.js';
 import { makeCloudModel, writeVerifiedReport, writeIdeas, reviewMonths } from './cloud.js';
@@ -13,8 +14,11 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 const $ = (id) => document.getElementById(id);
 const models = makeModels(ai);
 const cloudModel = makeCloudModel(ai);
+const cloudReaders = makeCloudReaders(ai); // fallback only: redacted text, with consent
 const bills = []; // { name, text, status: 'ready'|'reading'|'done'|'error', result, error }
 let deviceReady = false;
+// On-device AI is used when available, unless the demo switch simulates a device without it.
+const onDevice = () => deviceReady && !$('simulate').checked;
 let summary = null; // latest totals, used for the allocation and the cloud payload
 
 // Taxes, totals and charges are not purchased items
@@ -24,41 +28,77 @@ const fmt = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 
 const r2 = (n) => Math.round(n * 100) / 100;
 
 // ---------- On-device model availability ----------
+let availability = 'checking';
 async function checkDevice() {
+  availability = 'LanguageModel' in self
+    ? await LanguageModel.availability({
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      })
+    : 'unavailable';
+  deviceReady = availability !== 'unavailable';
+  renderDeviceStatus();
+}
+
+function renderDeviceStatus() {
   const status = $('device-status');
-  if (!('LanguageModel' in self)) {
-    status.textContent = '☁️ On-device AI is not available in this browser. (Private fallback coming next.)';
-    return;
-  }
-  const a = await LanguageModel.availability({
-    expectedInputs: [{ type: 'text', languages: ['en'] }],
-    expectedOutputs: [{ type: 'text', languages: ['en'] }],
-  });
-  deviceReady = a !== 'unavailable';
-  status.textContent = {
-    available: '🔒 On-device AI ready. Bills are read on this device.',
-    downloadable: '🔒 On-device AI available. It downloads once, on first use.',
-    downloading: '🔒 On-device AI is downloading…',
-    unavailable: '☁️ This device cannot run on-device AI. (Private fallback coming next.)',
-  }[a];
+  const text = onDevice()
+    ? {
+        available: '🔒 On-device AI is ready. Your bills will be read on this computer.',
+        downloadable: '🔒 On-device AI is available. Chrome downloads it once, the first time you read a bill.',
+        downloading: '🔒 On-device AI is downloading in Chrome…',
+      }[availability]
+    : deviceReady
+      ? '☁️ Demo mode: acting as a device without on-device AI. Bills will be redacted before any cloud reading.'
+      : "☁️ This browser can't run on-device AI (it needs desktop Chrome on a capable computer). Bills will be redacted on this device before any cloud reading.";
+  status.textContent = text;
+  status.className = 'device-status' + (onDevice() ? '' : ' warn');
+  // The promise in the top bar must match the mode: without on-device AI, redacted text can go to the cloud.
+  $('pill').textContent = onDevice() ? '🔒 Your bills never leave this device' : '🔒 Bills are redacted before anything leaves this device';
   updateButton();
 }
 
+$('simulate').addEventListener('change', () => {
+  $('redact-panel').hidden = true;
+  renderDeviceStatus();
+});
+
 // ---------- 1. Add bills: read each PDF's text on the device ----------
-$('files').addEventListener('change', async (e) => {
-  for (const file of e.target.files) {
+async function addFiles(files) {
+  for (const file of files) {
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) continue;
     const text = cleanText(await pdfToText(pdfjsLib, await file.arrayBuffer()));
     bills.push(text
       ? { name: file.name, text, status: 'ready' }
-      : { name: file.name, text, status: 'error', error: 'No text found (scanned PDF?)' });
+      : { name: file.name, text, status: 'error', error: 'No text found. This looks like a scanned image; use the PDF from your provider\'s website.' });
   }
+  $('redact-panel').hidden = true;
+  renderAll();
+}
+
+$('files').addEventListener('change', async (e) => {
+  await addFiles(e.target.files);
   e.target.value = ''; // allow adding more files later
-  renderBills();
-  updateButton();
+});
+const drop = $('drop');
+for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
+for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, () => drop.classList.remove('over'));
+drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+
+$('clear').addEventListener('click', () => {
+  bills.length = 0;
+  $('redact-panel').hidden = true;
+  $('r-out').hidden = true;
+  $('ideas-text').replaceChildren();
+  $('ideas-meta').textContent = '';
+  renderAll();
 });
 
-// ---------- 2. Read every pending bill with Gemini Nano, one at a time ----------
+// ---------- 2. Read the bills ----------
+// With on-device AI: Gemini Nano reads each raw bill, one at a time (ONLY_ON_DEVICE).
+// Without it: show the redacted text first; the cloud reads it only after the user agrees.
 $('read').addEventListener('click', async () => {
+  if (!onDevice()) return showRedactPanel();
   const btn = $('read');
   btn.disabled = true;
   for (const bill of bills.filter((b) => b.status === 'ready')) {
@@ -79,10 +119,55 @@ $('read').addEventListener('click', async () => {
   updateButton();
 });
 
+function showRedactPanel() {
+  const ready = bills.filter((b) => b.status === 'ready');
+  for (const b of ready) b.redacted = redactBill(b.text);
+  $('redact-list').replaceChildren(
+    ...ready.map((b) =>
+      el('details', {}, [
+        el('summary', { textContent: `${b.name} · ${b.redacted.count} detail${b.redacted.count === 1 ? '' : 's'} removed` }),
+        el('pre', { textContent: b.redacted.text }),
+      ])
+    )
+  );
+  $('consent').checked = false;
+  $('send-cloud').disabled = true;
+  $('redact-panel').hidden = false;
+  $('redact-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('consent').addEventListener('change', (e) => ($('send-cloud').disabled = !e.target.checked));
+
+$('send-cloud').addEventListener('click', async () => {
+  const btn = $('send-cloud');
+  btn.disabled = true;
+  $('consent').disabled = true;
+  for (const bill of bills.filter((b) => b.status === 'ready' && b.redacted)) {
+    bill.status = 'reading-cloud';
+    renderBills();
+    try {
+      bill.result = await extractBillInCloud(cloudReaders, bill.text, bill.redacted.text);
+      bill.status = 'done';
+    } catch (err) {
+      console.error(err);
+      bill.status = 'error';
+      bill.error = err.message;
+    }
+    renderAll();
+  }
+  $('consent').disabled = false;
+  $('redact-panel').hidden = true;
+});
+
 function updateButton() {
   const pending = bills.filter((b) => b.status === 'ready').length;
-  $('read').disabled = !deviceReady || pending === 0;
-  $('read').textContent = pending ? `🔒 Read ${pending} bill${pending > 1 ? 's' : ''} on this device` : 'Read bills on this device';
+  const btn = $('read');
+  btn.disabled = pending === 0 || availability === 'checking';
+  const s = pending > 1 ? 's' : '';
+  btn.textContent = onDevice()
+    ? pending ? `🔒 Read ${pending} bill${s} on this device` : 'Read bills on this device'
+    : pending ? `Review ${pending} redacted bill${s} before cloud reading` : 'Review redacted bills';
+  $('clear').hidden = bills.length === 0;
 }
 
 // ---------- Checks and confirmations ----------
@@ -120,6 +205,7 @@ function row(cells, cls) {
 function renderAll() {
   renderBills();
   renderSummary();
+  updateButton();
 }
 
 function renderBills() {
@@ -128,10 +214,12 @@ function renderBills() {
     ...bills.map((b) => {
       const r = b.result;
       const waiting = r ? r.items.filter((i) => checkOf(i) === 'flag').length : 0;
+      const secs = r ? (r.ms / 1000).toFixed(1) : '?';
       const status = {
         ready: 'Waiting',
-        reading: '🔒 Reading on device…',
-        done: `🔒 Read on device in ${r ? (r.ms / 1000).toFixed(1) : '?'} s`,
+        reading: '🔒 Reading on this device…',
+        'reading-cloud': '☁️ Reading redacted text in the cloud…',
+        done: r && r.redacted ? `☁️ Cloud, redacted · ${secs} s` : `🔒 On device · ${secs} s`,
         error: `❌ ${b.error}`,
       }[b.status];
       return row(
@@ -182,7 +270,10 @@ function renderSummary() {
       return row(
         [
           l.bill,
-          l.em.factor && !l.em.error ? `${l.item.name} (${l.em.factor.label})` : l.item.name,
+          // Show the fuel type in brackets only when the bill's own name doesn't already say it
+          l.em.factor && !l.em.error && l.item.name.toLowerCase() !== l.em.factor.label.toLowerCase()
+            ? `${l.item.name} (${l.em.factor.label})`
+            : l.item.name,
           `${l.item.quantity} ${l.item.unit}`,
           l.em.factor ? `Scope ${l.em.factor.scope}` : '–',
           c === 'flag' ? `${kg} (not counted)` : kg,
@@ -297,6 +388,10 @@ function buildCloudPayload() {
   return {
     reporting_period: covered.length ? `${covered[0]} to ${covered[covered.length - 1]}` : 'unknown',
     bills_processed: billsDone,
+    reading: {
+      on_device: bills.filter((b) => b.status === 'done' && !b.result.redacted).length,
+      in_cloud_after_redaction_on_device: bills.filter((b) => b.status === 'done' && b.result.redacted).length,
+    },
     totals_t_co2: { scope1: r2(s1 / 1000), scope2: r2(s2 / 1000), total: r2((s1 + s2) / 1000) },
     by_month: byMonth,
     by_source: Object.values(bySource)

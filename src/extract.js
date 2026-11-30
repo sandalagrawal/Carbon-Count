@@ -1,4 +1,6 @@
 // Raw bills are read ONLY on the device. ONLY_ON_DEVICE never falls back to the cloud.
+// On devices without on-device AI, a bill can be read in the cloud ONLY after code redacts it
+// and the user agrees (see redact.js). Same prompts, same schemas, same checks either way.
 // Code detects the bill type; each type gets a small, focused prompt (small models do best with narrow tasks).
 import { getGenerativeModel, InferenceMode } from 'firebase/ai';
 import { billDate } from './dates.js';
@@ -74,6 +76,24 @@ export function makeModels(ai) {
   };
 }
 
+// Fallback readers: ONLY_IN_CLOUD, used only for redacted text the user agreed to send.
+const cloudReader = (ai, system, schema) =>
+  getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: {
+      model: 'gemini-3.5-flash-lite',
+      systemInstruction: system,
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
+    },
+  });
+
+export function makeCloudReaders(ai) {
+  return {
+    electricity_bill: cloudReader(ai, ELECTRICITY_SYSTEM, ELECTRICITY_SCHEMA),
+    invoice: cloudReader(ai, INVOICE_SYSTEM, INVOICE_SCHEMA),
+  };
+}
+
 // Deterministic bill-type detection: no AI needed for this.
 export function detectType(text) {
   const signals = [/\bkwh\b/i, /\bmeter\b/i, /billing period/i, /units consumed/i, /tariff/i, /\bkvah?\b/i];
@@ -86,7 +106,18 @@ export async function extractBill(models, text, onProgress) {
   await model.initializeDeviceModel(onProgress); // must follow a user click
   const t0 = performance.now();
   const result = await model.generateContent('Extract the data from this bill.\n\n' + text);
-  const ms = Math.round(performance.now() - t0);
+  return finish(type, text, result, Math.round(performance.now() - t0));
+}
+
+// Fallback: the cloud reads the REDACTED text. Type and date still come from the original text, on the device.
+export async function extractBillInCloud(readers, originalText, redactedText) {
+  const type = detectType(originalText);
+  const t0 = performance.now();
+  const result = await readers[type].generateContent('Extract the data from this bill.\n\n' + redactedText);
+  return { ...finish(type, originalText, result, Math.round(performance.now() - t0)), redacted: true };
+}
+
+function finish(type, text, result, ms) {
   const data = JSON.parse(result.response.text().replace(/^```(json)?|```$/gm, '').trim());
   const source = result.response.inferenceSource;
   const date = billDate(text, data.period, type); // dates are read by code
@@ -104,9 +135,5 @@ export async function extractBill(models, text, onProgress) {
       items: [{ name: 'Grid electricity', quantity: u, unit: 'kWh', rate: 0, amount: 0, is_fuel_or_energy: true, check, suggestion }],
     };
   }
-  return {  type, date, source, ms, items: data.line_items };
+  return { type, date, source, ms, items: data.line_items };
 }
-
-
-
-

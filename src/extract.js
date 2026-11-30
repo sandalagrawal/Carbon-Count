@@ -9,6 +9,7 @@ const COMMON = `Numbers contain no commas. Codes (HSN/SAC, meter, account, invoi
 
 const INVOICE_SYSTEM = `You read Indian purchase invoices and list the goods bought, for carbon accounting.
 - Line items are goods or services purchased. Taxes (GST, VAT, duty), totals, subtotals, discounts and round-off are NOT line items.
+- Copy each item name exactly as written on the bill, including any size, grade or specification.
 - is_fuel_or_energy is true only for fuels that are burned: diesel/HSD, petrol, LPG, CNG, PNG, coal, furnace oil, biomass. Lubricants, machine oils, coolant, chemicals, spare parts and services are false.
 - ${COMMON}
 Examples from other invoices:

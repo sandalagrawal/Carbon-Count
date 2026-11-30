@@ -241,7 +241,7 @@ function renderSummary() {
   const lines = [];
   for (const b of bills.filter((x) => x.status === 'done')) {
     for (const item of fuelItems(b.result)) {
-      lines.push({ bill: b.name, month: monthKey(b.result.date), item, em: emissionsFor(item) });
+      lines.push({ bill: b.name, month: monthKey(b.result.date), item, em: emissionsFor(item, b.text) });
     }
   }
   const counted = (l) => l.em.kgCO2 != null && checkOf(l.item) !== 'flag';

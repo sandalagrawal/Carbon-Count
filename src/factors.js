@@ -28,23 +28,39 @@ const UNITS = {
   kWh: { kwh: 1, units: 1, unit: 1, mwh: 1000 },
 };
 
-// Converts a line item to the factor's base unit. Cylinders use the size in the name ("19 Kg").
-function toBase(item, f) {
+// Cylinder size in kg: from the item name ("19 Kg"), or else from the bill's own text,
+// on a line that mentions the fuel or a cylinder (the model sometimes drops the size from the name).
+function cylinderKg(item, f, billText) {
+  const inName = String(item.name).match(/(\d+(?:\.\d+)?)\s*kg/i);
+  if (inName) return parseFloat(inName[1]);
+  for (const line of String(billText).split('\n')) {
+    if (!f.match.test(line) && !/cylinder/i.test(line)) continue;
+    const m = line.match(/(\d+(?:\.\d+)?)\s*kg\b/i);
+    if (m) return parseFloat(m[1]);
+  }
+  return null;
+}
+
+// Converts a line item to the factor's base unit.
+function toBase(item, f, billText) {
   const u = String(item.unit || '').toLowerCase().replace(/[^a-z]/g, '');
   const mult = UNITS[f.base][u];
   if (mult) return item.quantity * mult;
   if (f.base === 'kg') {
-    const size = String(item.name).match(/(\d+(?:\.\d+)?)\s*kg/i);
-    if (size) return item.quantity * parseFloat(size[1]);
+    const size = cylinderKg(item, f, billText);
+    if (size) return item.quantity * size;
   }
   return null;
 }
 
 // Returns { factor, baseQty, kgCO2 } or { error } for one fuel/energy line.
-export function emissionsFor(item) {
+// billText (optional) lets code find details the model left out, such as an LPG cylinder's size.
+export function emissionsFor(item, billText = '') {
   const f = FACTORS.find((x) => x.match.test(item.name) || (x.key === 'electricity' && /kwh/i.test(item.unit)));
-  if (!f) return { error: 'No emission factor for this fuel' };
-  const baseQty = toBase(item, f);
+  if (!f) return { error: 'not a fuel with a known emission factor, so it is left out of the totals.' };
+  const baseQty = toBase(item, f, billText);
+  if (baseQty == null && f.base === 'kg')
+    return { factor: f, error: `${f.label} counted in "${item.unit}", but the cylinder size (kg) isn't on the bill. Left out of the totals; please check the bill.` };
   if (baseQty == null) return { factor: f, error: `marked as fuel, but measured in "${item.unit}", which isn't a fuel unit. Probably not fuel (for example, a part). Left out of the totals; please confirm.` };
   return { factor: f, baseQty, kgCO2: baseQty * f.kgPerBase };
 }
